@@ -1,19 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ChevronRight, ChevronDown, ArrowRight, ArrowLeft } from 'lucide-react';
+import { ChevronRight, ChevronDown, ArrowRight, ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import PageSeo from '../components/PageSeo';
 import { api } from '../lib/api';
+import { shopLinksFor } from '../lib/shops';
 import { Reveal, StaggerGroup, StaggerItem, ParallaxBg, BlurImage } from '../components/motion';
-
-const SHOPS = [
-  { name: 'Sanolabor', color: '#5C2D91' },
-  { name: 'lekarnar.com', color: '#009bbf' },
-  { name: 'Ljekarna Ljubljana', color: '#8dc63f' },
-  { name: 'MojaLjekarna', color: '#00bcd4' },
-];
 
 /* Piktogram prema sadržaju benefita — redoslijed pravila je bitan (prvo poklapanje pobjeđuje) */
 const PICTOGRAM_RULES: [RegExp, string][] = [
@@ -178,19 +172,23 @@ export default function ProductPage() {
                   <ChevronDown size={16} className={`transition-transform duration-300 ${showShops ? 'rotate-180' : ''}`} />
                 </button>
 
+                {/* Apoteke — samo one koje prodaju ovaj proizvod (vidi lib/shops.ts).
+                    Mobile: logo lijevo, dugme desno; od sm: kartice u redu */}
                 {showShops && (
                   <div className="mb-6">
-                    <StaggerGroup stagger={0.06} className="grid grid-cols-2 gap-3 pt-2">
-                      {SHOPS.map(({ name, color }) => (
-                        <StaggerItem key={name} y={16}>
-                          <div
-                            className="flex flex-col items-center justify-between p-5 rounded-2xl bg-[#fafafa] border border-gray-100 hover:shadow-[0_4px_20px_rgba(0,0,0,0.07)] hover:-translate-y-0.5 transition-all duration-200 h-full">
-                            <span className="text-[16px] font-black text-center leading-snug py-2" style={{ color }}>{name}</span>
-                            <a href="#"
-                              className="w-full h-10 bg-[#e5252a] hover:bg-[#c91d22] active:scale-[0.97] text-white font-bold text-[11px] uppercase tracking-widest rounded-xl flex items-center justify-center transition-all duration-200 mt-3">
-                              Kupi odmah
-                            </a>
-                          </div>
+                    <StaggerGroup stagger={0.06} className="flex flex-col sm:flex-row gap-3 pt-2">
+                      {shopLinksFor(product.id, product.name).map(shop => (
+                        <StaggerItem key={shop.name} y={16} className="sm:flex-1 sm:max-w-[220px]">
+                          <a href={shop.url} target="_blank" rel="noopener noreferrer"
+                            aria-label={`Kupi ${product.name} ${product.packaging || ''} u apoteci ${shop.name} (otvara se u novom prozoru)`}
+                            className="group flex flex-row sm:flex-col items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-[#fafafa] border border-gray-100 hover:shadow-[0_4px_20px_rgba(0,0,0,0.07)] hover:-translate-y-0.5 transition-all duration-200 h-full">
+                            <div className="h-12 sm:h-14 w-32 sm:w-full flex items-center justify-center">
+                              <img src={shop.logo} alt={shop.name} className="max-h-full max-w-full object-contain" />
+                            </div>
+                            <span className="flex-shrink-0 sm:w-full h-10 px-5 bg-[#e5252a] group-hover:bg-[#c91d22] group-active:scale-[0.97] text-white font-bold text-[11px] uppercase tracking-widest rounded-xl flex items-center justify-center gap-1.5 transition-all duration-200">
+                              Kupi odmah <ArrowUpRight size={13} />
+                            </span>
+                          </a>
                         </StaggerItem>
                       ))}
                     </StaggerGroup>
