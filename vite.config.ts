@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+// Lokalno API je na localhost:4000; u docker-compose.dev.yml je to http://api:4000
+const API_TARGET = process.env.API_PROXY_TARGET || 'http://localhost:4000';
+
 export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss()],
@@ -16,7 +19,12 @@ export default defineConfig(() => {
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
       proxy: {
         '/api': {
-          target: 'http://localhost:4000',
+          target: API_TARGET,
+          changeOrigin: true,
+        },
+        // slike uploadane iz admina (/uploads/...) servira API — kao nginx u produkciji
+        '/uploads': {
+          target: API_TARGET,
           changeOrigin: true,
         },
       },

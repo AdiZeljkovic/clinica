@@ -28,6 +28,16 @@ cd server && npm install && npm run dev
 Baza: PostgreSQL, šema u `server/schema.postgres.sql`, podaci u
 `server/db-init/01-init.sql`.
 
+### Lokalni dev u Dockeru (bez lokalnog Node/Postgresa)
+
+```bash
+docker compose -f docker-compose.dev.yml up -d
+```
+
+Frontend http://localhost:3002 · Admin http://localhost:3001 (`admin` / `lokalno123`)
+· API http://localhost:4000 · Baza `localhost:5433`. Kod je bind-mountan pa se
+izmjene vide odmah; detalji u komentaru na vrhu `docker-compose.dev.yml`.
+
 ## Deploy
 
 Docker Compose za Dokploy — vidi **[deploy.md](deploy.md)**.

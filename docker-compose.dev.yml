@@ -1,0 +1,113 @@
+# Bioclinica — LOKALNI DEV (Docker Desktop). Produkcija/Dokploy koristi docker-compose.yml.
+#
+#   docker compose -f docker-compose.dev.yml up -d      # start (prvi put instalira npm pakete)
+#   docker compose -f docker-compose.dev.yml logs -f    # logovi
+#   docker compose -f docker-compose.dev.yml down       # stop (baza ostaje u volumenu)
+#   docker compose -f docker-compose.dev.yml down -v    # stop + obriši bazu i node_modules
+#
+# Frontend http://localhost:3002 · Admin http://localhost:3001 · API http://localhost:4000/api/health
+# Baza (pgAdmin): localhost:5433, bioclinica / bioclinica-dev
+#
+# Repo je bind-mountan u /app → izmjene koda se vide odmah (Vite HMR, tsx watch).
+# node_modules su u Docker volumenima (Linux binarni paketi, ne miješaju se s Windowsom).
+# Polling je obavezan: Windows bind mount ne prosljeđuje inotify evente u kontejner.
+
+name: bioclinica-dev
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: bioclinica
+      POSTGRES_USER: bioclinica
+      POSTGRES_PASSWORD: bioclinica-dev
+    volumes:
+      - db-data:/var/lib/postgresql
+      # Prvi boot (prazan volumen): šema + podaci iz dumpa
+      - ./server/db-init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bioclinica -d bioclinica"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    image: node:22-slim
+    working_dir: /app/server
+    # npm ci samo kad se package-lock.json promijeni
+    command: >
+      sh -c "cmp -s package-lock.json node_modules/.installed-lock
+      || (npm ci --no-audit --no-fund && cp package-lock.json node_modules/.installed-lock);
+      exec npm run dev"
+    environment:
+      PORT: 4000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: bioclinica
+      DB_PASSWORD: bioclinica-dev
+      DB_NAME: bioclinica
+      JWT_SECRET: lokalni-dev-secret
+      # Lozinka admina u LOKALNOJ bazi (upsertuje se na svakom bootu)
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: lokalno123
+      CORS_ORIGIN: http://localhost:3002,http://localhost:3001
+      UPLOAD_DIR: /app/uploads
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ./:/app
+      - server-modules:/app/server/node_modules
+    ports:
+      - "4000:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: node:22-slim
+    working_dir: /app
+    command: >
+      sh -c "cmp -s package-lock.json node_modules/.installed-lock
+      || (npm ci --no-audit --no-fund && cp package-lock.json node_modules/.installed-lock);
+      exec npm run dev"
+    environment:
+      # VITE_* iz okruženja ima prednost nad .env fajlovima — /api ide kroz Vite proxy
+      VITE_API_URL: /api
+      API_PROXY_TARGET: http://api:4000
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "300"
+    volumes:
+      - ./:/app
+      - web-modules:/app/node_modules
+    ports:
+      - "3002:3002"
+    depends_on:
+      - api
+
+  admin:
+    image: node:22-slim
+    working_dir: /app/admin
+    command: >
+      sh -c "cmp -s package-lock.json node_modules/.installed-lock
+      || (npm ci --no-audit --no-fund && cp package-lock.json node_modules/.installed-lock);
+      exec npm run dev"
+    environment:
+      VITE_API_URL: /api
+      VITE_FRONTEND_URL: http://localhost:3002
+      API_PROXY_TARGET: http://api:4000
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "300"
+    volumes:
+      - ./:/app
+      - admin-modules:/app/admin/node_modules
+    ports:
+      - "3001:3001"
+    depends_on:
+      - api
+
+volumes:
+  db-data:
+  server-modules:
+  web-modules:
+  admin-modules:
